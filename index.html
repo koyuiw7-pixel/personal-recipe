@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ワニワニパニック!</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      user-select: none;
+      overflow: hidden;
+    }
+
+    h1 {
+      color: #fff;
+      font-size: 2.5rem;
+      text-shadow: 0 0 20px rgba(255, 200, 50, 0.8);
+      margin-bottom: 10px;
+    }
+
+    .top-bar {
+      display: flex;
+      gap: 40px;
+      margin-bottom: 20px;
+      color: #fff;
+      font-size: 1.3rem;
+    }
+
+    .top-bar span {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 8px 20px;
+      border-radius: 12px;
+      backdrop-filter: blur(5px);
+    }
+
+    #score-val, #time-val { font-weight: bold; color: #ffd700; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      padding: 30px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 24px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .hole {
+      width: 130px;
+      height: 130px;
+      background: radial-gradient(ellipse at center, #2d1a0e 60%, #1a0f05 100%);
+      border-radius: 50%;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: inset 0 8px 20px rgba(0,0,0,0.7), 0 4px 10px rgba(0,0,0,0.5);
+      transition: transform 0.1s;
+    }
+
+    .hole:active { transform: scale(0.95); }
+
+    .croc {
+      position: absolute;
+      bottom: -100%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 70px;
+      transition: bottom 0.15s ease-out;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+    }
+
+    .croc.up {
+      bottom: 10%;
+    }
+
+    .croc.bonked {
+      bottom: 10%;
+      animation: bonk 0.3s ease-out;
+    }
+
+    @keyframes bonk {
+      0% { transform: translateX(-50%) scale(1) rotate(0deg); }
+      30% { transform: translateX(-50%) scale(1.3) rotate(-15deg); }
+      60% { transform: translateX(-50%) scale(0.8) rotate(10deg); }
+      100% { transform: translateX(-50%) scale(1) rotate(0deg); }
+    }
+
+    .hit-effect {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 40px;
+      pointer-events: none;
+      animation: hitPop 0.5s ease-out forwards;
+      z-index: 10;
+    }
+
+    @keyframes hitPop {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+      50% { opacity: 1; transform: translate(-50%, -80%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -120%) scale(0.8); }
+    }
+
+    .score-pop {
+      position: absolute;
+      top: 20%;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffd700;
+      font-size: 1.5rem;
+      font-weight: bold;
+      pointer-events: none;
+      animation: scorePop 0.6s ease-out forwards;
+      z-index: 10;
+      text-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+    }
+
+    @keyframes scorePop {
+      0% { opacity: 1; transform: translateX(-50%) translateY(0); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(-60px); }
+    }
+
+    #start-btn {
+      margin-top: 25px;
+      padding: 15px 50px;
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #1a1a2e;
+      background: linear-gradient(135deg, #ffd700, #ffaa00);
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(255, 200, 0, 0.4);
+      transition: all 0.2s;
+    }
+
+    #start-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255, 200, 0, 0.6); }
+    #start-btn:active { transform: translateY(1px); }
+    #start-btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+    .result-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 100;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(5px);
+    }
+
+    .result-overlay.show {
+      display: flex;
+      animation: fadeIn 0.5s ease-out;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .result-box {
+      background: linear-gradient(135deg, #1e3a5f, #16213e);
+      padding: 40px 60px;
+      border-radius: 24px;
+      text-align: center;
+      border: 2px solid rgba(255, 215, 0, 0.3);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .result-box h2 { color: #ffd700; font-size: 2rem; margin-bottom: 10px; }
+    .result-box .final-score { color: #fff; font-size: 3rem; font-weight: bold; margin: 15px 0; }
+    .result-box .rank { font-size: 1.3rem; color: #aaa; margin-bottom: 20px; }
+
+    .result-box button {
+      padding: 12px 40px;
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #1a1a2e;
+      background: linear-gradient(135deg, #ffd700, #ffaa00);
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 500px) {
+      h1 { font-size: 1.8rem; }
+      .hole { width: 90px; height: 90px; }
+      .croc { font-size: 48px; }
+      .board { gap: 12px; padding: 20px; }
+      .top-bar { gap: 20px; font-size: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🐊 ワニワニパニック!</h1>
+
+  <div class="top-bar">
+    <span>スコア: <span id="score-val">0</span></span>
+    <span>残り: <span id="time-val">30</span>秒</span>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <button id="start-btn" onclick="startGame()">ゲームスタート!</button>
+
+  <div class="result-overlay" id="result-overlay">
+    <div class="result-box">
+      <h2>タイムアップ!</h2>
+      <div class="final-score" id="final-score">0</div>
+      <div class="rank" id="rank"></div>
+      <button onclick="closeResult()">もう一回!</button>
+    </div>
+  </div>
+
+  <script>
+    const HOLE_COUNT = 9;
+    const GAME_TIME = 30;
+    let score = 0;
+    let timeLeft = GAME_TIME;
+    let gameRunning = false;
+    let gameTimer = null;
+    let spawnTimer = null;
+
+    const board = document.getElementById('board');
+    const scoreVal = document.getElementById('score-val');
+    const timeVal = document.getElementById('time-val');
+    const startBtn = document.getElementById('start-btn');
+
+    // Create holes
+    for (let i = 0; i < HOLE_COUNT; i++) {
+      const hole = document.createElement('div');
+      hole.className = 'hole';
+      hole.dataset.index = i;
+
+      const croc = document.createElement('div');
+      croc.className = 'croc';
+      croc.textContent = '🐊';
+      hole.appendChild(croc);
+
+      hole.addEventListener('click', () => whack(hole));
+      hole.addEventListener('touchstart', (e) => { e.preventDefault(); whack(hole); });
+      board.appendChild(hole);
+    }
+
+    function whack(hole) {
+      if (!gameRunning) return;
+      const croc = hole.querySelector('.croc');
+      if (!croc.classList.contains('up') || croc.dataset.hit === 'true') return;
+
+      croc.dataset.hit = 'true';
+      croc.classList.remove('up');
+      croc.classList.add('bonked');
+
+      // Hit effect
+      const hit = document.createElement('div');
+      hit.className = 'hit-effect';
+      hit.textContent = '💥';
+      hole.appendChild(hit);
+
+      // Score popup
+      const pop = document.createElement('div');
+      pop.className = 'score-pop';
+      pop.textContent = '+10';
+      hole.appendChild(pop);
+
+      score += 10;
+      scoreVal.textContent = score;
+
+      setTimeout(() => {
+        croc.classList.remove('bonked');
+        hit.remove();
+        pop.remove();
+      }, 500);
+    }
+
+    function spawnCroc() {
+      if (!gameRunning) return;
+      const holes = document.querySelectorAll('.hole');
+      const available = [...holes].filter(h => {
+        const c = h.querySelector('.croc');
+        return !c.classList.contains('up') && c.dataset.hit !== 'true';
+      });
+      if (available.length === 0) return;
+
+      const hole = available[Math.floor(Math.random() * available.length)];
+      const croc = hole.querySelector('.croc');
+      croc.dataset.hit = 'false';
+      croc.classList.add('up');
+
+      const upTime = Math.max(500, 1200 - (GAME_TIME - timeLeft) * 20);
+      setTimeout(() => {
+        if (croc.dataset.hit !== 'true') {
+          croc.classList.remove('up');
+        }
+      }, upTime);
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = GAME_TIME;
+      gameRunning = true;
+      scoreVal.textContent = 0;
+      timeVal.textContent = timeLeft;
+      startBtn.disabled = true;
+      document.getElementById('result-overlay').classList.remove('show');
+
+      // Reset all crocs
+      document.querySelectorAll('.croc').forEach(c => {
+        c.classList.remove('up', 'bonked');
+        c.dataset.hit = 'false';
+      });
+
+      gameTimer = setInterval(() => {
+        timeLeft--;
+        timeVal.textContent = timeLeft;
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+
+      function scheduleSpawn() {
+        if (!gameRunning) return;
+        const delay = Math.max(300, 800 - (GAME_TIME - timeLeft) * 12);
+        spawnTimer = setTimeout(() => {
+          spawnCroc();
+          scheduleSpawn();
+        }, delay);
+      }
+      scheduleSpawn();
+    }
+
+    function endGame() {
+      gameRunning = false;
+      clearInterval(gameTimer);
+      clearTimeout(spawnTimer);
+      startBtn.disabled = false;
+
+      document.querySelectorAll('.croc').forEach(c => {
+        c.classList.remove('up', 'bonked');
+      });
+
+      let rank;
+      if (score >= 300) rank = '🏆 ワニマスター!';
+      else if (score >= 200) rank = '🥇 すごい!';
+      else if (score >= 100) rank = '🥈 なかなか!';
+      else rank = '🥉 がんばろう!';
+
+      document.getElementById('final-score').textContent = score + '点';
+      document.getElementById('rank').textContent = rank;
+      document.getElementById('result-overlay').classList.add('show');
+    }
+
+    function closeResult() {
+      document.getElementById('result-overlay').classList.remove('show');
+    }
+  </script>
+</body>
+</html>
